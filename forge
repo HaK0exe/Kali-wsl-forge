@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# shellcheck source=lib/log.sh
+source "$ROOT_DIR/lib/log.sh"
+# shellcheck source=lib/os.sh
+source "$ROOT_DIR/lib/os.sh"
+# shellcheck source=lib/backup.sh
+source "$ROOT_DIR/lib/backup.sh"
+# shellcheck source=lib/fs.sh
+source "$ROOT_DIR/lib/fs.sh"
+# shellcheck source=lib/apt.sh
+source "$ROOT_DIR/lib/apt.sh"
+# shellcheck source=lib/prompt.sh
+source "$ROOT_DIR/lib/prompt.sh"
+
+usage() {
+  cat <<'EOF'
+kali-wsl-forge
+
+Usage:
+  ./forge check
+  ./forge doctor
+  ./forge install minimal|shell|privacy|dev|security|full
+  ./forge uninstall
+  ./forge help
+
+Presets:
+  minimal   check + folders + base packages + zsh + starship + bin scripts
+  shell     zsh + starship
+  privacy   Tor + ProxyChains + privacy helper scripts
+  dev       nvm/Node + pnpm + Codex config
+  security  Kali base tools + ProjectDiscovery tools
+  full      minimal + privacy + dev + security
+EOF
+}
+
+load_module() {
+  local module="$1"
+  # shellcheck source=/dev/null
+  source "$ROOT_DIR/modules/$module"
+}
+
+install_bins() {
+  local script
+  for script in "$ROOT_DIR"/bin/*; do
+    install_bin "$script" "$HOME/.local/bin"
+  done
+}
+
+run_check() {
+  load_module core/check.sh
+  core_check
+}
+
+run_doctor() {
+  run_check
+  "$ROOT_DIR/bin/tools-check"
+}
+
+install_minimal() {
+  run_check
+  load_module core/folders.sh
+  load_module core/packages.sh
+  load_module shell/zsh.sh
+  load_module shell/starship.sh
+  core_folders_install
+  core_packages_install
+  shell_zsh_install
+  shell_starship_install
+  install_bins
+}
+
+install_shell() {
+  load_module shell/zsh.sh
+  load_module shell/starship.sh
+  shell_zsh_install
+  shell_starship_install
+}
+
+install_privacy() {
+  load_module privacy/tor.sh
+  load_module privacy/proxychains.sh
+  privacy_tor_install
+  privacy_proxychains_install
+  install_bins
+}
+
+install_dev() {
+  load_module dev/node.sh
+  load_module dev/pnpm.sh
+  load_module dev/codex.sh
+  dev_node_install
+  dev_pnpm_install
+  dev_codex_install
+}
+
+install_security() {
+  load_module security/base-tools.sh
+  load_module security/projectdiscovery.sh
+  security_base_tools_install
+  security_projectdiscovery_install
+}
+
+install_full() {
+  install_minimal
+  install_privacy
+  install_dev
+  install_security
+}
+
+run_install() {
+  local preset="${1:-minimal}"
+  case "$preset" in
+    minimal) install_minimal ;;
+    shell) install_shell ;;
+    privacy) install_privacy ;;
+    dev) install_dev ;;
+    security) install_security ;;
+    full) install_full ;;
+    *) die "Unknown install preset: $preset" ;;
+  esac
+  success "Preset installed: $preset"
+}
+
+run_uninstall() {
+  warn "Uninstall is intentionally conservative."
+  warn "It does not remove APT packages, user directories, backups, or shell history."
+  if confirm "Remove forge-managed shell loader from ~/.zshrc when present?" "no"; then
+    if [[ -f "$HOME/.zshrc" ]]; then
+      local backup tmp
+      backup="$(backup_path "$HOME/.zshrc")"
+      tmp="$(mktemp)"
+      sed '/# >>> kali-wsl-forge >>>/,/# <<< kali-wsl-forge <<</d' "$HOME/.zshrc" >"$tmp"
+      mv "$tmp" "$HOME/.zshrc"
+      log "Backup created: $backup"
+      success "Removed forge block from ~/.zshrc"
+    fi
+  fi
+}
+
+main() {
+  local command="${1:-help}"
+  shift || true
+
+  case "$command" in
+    check) run_check ;;
+    doctor) run_doctor ;;
+    install) run_install "${1:-minimal}" ;;
+    uninstall) run_uninstall ;;
+    help | -h | --help) usage ;;
+    *) usage && die "Unknown command: $command" ;;
+  esac
+}
+
+main "$@"

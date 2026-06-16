@@ -1,0 +1,26 @@
+name: Configuration problem
+description: Report a setup or configuration issue
+title: "config: "
+labels: ["configuration"]
+body:
+  - type: textarea
+    id: preset
+    attributes:
+      label: Preset
+      description: Which preset did you run?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste relevant command output.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true

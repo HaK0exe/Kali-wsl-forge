@@ -1,0 +1,5 @@
+export EDITOR="${EDITOR:-vim}"
+export VISUAL="${VISUAL:-$EDITOR}"
+export PAGER="${PAGER:-less}"
+export PATH="$HOME/.local/bin:$HOME/go/bin:$PATH"
+export LESS="-R"

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+print_item() {
+  local name="$1"
+  local value="$2"
+  printf '%-18s %s\n' "$name" "$value"
+}
+
+print_item "User" "$(id -un)"
+print_item "Host" "$(hostname)"
+print_item "Kernel" "$(uname -r)"
+print_item "Distro" "$(awk -F= '/^PRETTY_NAME=/{gsub(/"/, "", $2); print $2}' /etc/os-release 2>/dev/null || printf unknown)"
+print_item "WSL" "$([[ -n "${WSL_DISTRO_NAME:-}" ]] && printf '%s' "$WSL_DISTRO_NAME" || printf 'not detected')"
+print_item "Shell" "${SHELL:-unknown}"
+print_item "Tor" "$(pgrep -x tor >/dev/null 2>&1 && printf running || printf stopped)"
+print_item "Starship" "$(command -v starship >/dev/null 2>&1 && starship --version | head -n 1 || printf 'not installed')"
+print_item "Node" "$(command -v node >/dev/null 2>&1 && node --version || printf 'not installed')"
+print_item "pnpm" "$(command -v pnpm >/dev/null 2>&1 && pnpm --version || printf 'not installed')"
+print_item "Codex" "$(command -v codex >/dev/null 2>&1 && codex --version || printf 'not installed')"

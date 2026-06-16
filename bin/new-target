@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+name="${1:-}"
+
+if [[ -z "$name" ]]; then
+  printf 'Usage: new-target <name>\n' >&2
+  exit 2
+fi
+
+safe_name="$(printf '%s' "$name" | tr -cs '[:alnum:]._-' '-')"
+target_dir="$HOME/lab/targets/$safe_name"
+
+mkdir -p "$target_dir"/{notes,evidence,reports}
+touch "$target_dir/notes/README.md"
+
+printf '%s\n' "$target_dir"

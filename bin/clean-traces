@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+targets=(
+  "$HOME/.cache/kali-wsl-forge/session"
+  "$HOME/.cache/thumbnails"
+)
+
+for target in "${targets[@]}"; do
+  if [[ -d "$target" ]]; then
+    find "$target" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+    printf 'Cleaned: %s\n' "$target"
+  fi
+done
+
+printf 'Done. Shell history and system logs were not modified.\n'

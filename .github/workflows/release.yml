@@ -1,0 +1,24 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create archive
+        run: git archive --format=tar.gz --prefix=kali-wsl-forge/ -o kali-wsl-forge.tar.gz HEAD
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: kali-wsl-forge.tar.gz

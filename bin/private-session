@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export HISTFILE=/dev/null
+export LESSHISTFILE=-
+export PYTHON_HISTORY=/dev/null
+export FORGE_PRIVATE_SESSION=1
+
+mkdir -p "$HOME/.cache/kali-wsl-forge/session"
+cd "$HOME/.cache/kali-wsl-forge/session"
+
+printf 'Private shell session. History is disabled for this child shell.\n'
+exec "${SHELL:-/usr/bin/env bash}" -i

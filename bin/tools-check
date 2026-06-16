@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tools=(
+  bash
+  curl
+  git
+  jq
+  proxychains4
+  tor
+  zsh
+  starship
+  node
+  pnpm
+  codex
+  nmap
+  nuclei
+  subfinder
+  httpx
+)
+
+missing=0
+for tool in "${tools[@]}"; do
+  if command -v "$tool" >/dev/null 2>&1; then
+    printf '[ok]      %s\n' "$tool"
+  else
+    printf '[missing] %s\n' "$tool"
+    missing=1
+  fi
+done
+
+exit "$missing"
