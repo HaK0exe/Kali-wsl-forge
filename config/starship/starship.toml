@@ -1,35 +1,293 @@
-add_newline = true
-command_timeout = 1000
+"$schema" = "https://starship.rs/config-schema.json"
 
-format = "$username$hostname$directory$git_branch$git_status$nodejs$golang$python$cmd_duration$line_break$character"
+# =========================
+# Starship - Modern Kali pills
+# =========================
+
+add_newline = true
+command_timeout = 800
+scan_timeout = 25
+follow_symlinks = false
+palette = "midnight"
+
+# Segments independants: pas de separateurs fantomes quand un module est absent.
+format = """
+$directory$git_branch$git_status$git_state$python$nodejs$golang$rust$package${custom.tor_local}$cmd_duration$status
+$character"""
+
+right_format = "$time"
+continuation_prompt = "[  ┆ ](muted)"
+
+[palettes.midnight]
+base = "#11111B"
+surface = "#1E1E2E"
+surface2 = "#313244"
+text = "#CDD6F4"
+muted = "#7F849C"
+blue = "#89B4FA"
+cyan = "#94E2D5"
+green = "#A6E3A1"
+yellow = "#F9E2AF"
+peach = "#FAB387"
+red = "#F38BA8"
+mauve = "#CBA6F7"
+lavender = "#B4BEFE"
+tor = "#CBA6F7"
+
+# =========================
+# Identite
+# =========================
 
 [username]
-show_always = true
-style_user = "bold green"
-format = "[$user]($style)"
+show_always = false
+style_user = "fg:text bg:surface2"
+style_root = "bold fg:base bg:red"
+format = "[](fg:surface2)[ $user ]($style)[](fg:surface2) "
 
 [hostname]
-ssh_only = false
-style = "bold blue"
-format = "[@$hostname]($style) "
+disabled = true
+
+[os]
+disabled = true
+
+# =========================
+# Dossier
+# =========================
 
 [directory]
-style = "bold cyan"
+style = "bold fg:base bg:blue"
+read_only = " "
+read_only_style = "bold fg:base bg:blue"
+truncation_length = 3
+truncation_symbol = "…/"
 truncate_to_repo = false
-truncation_length = 4
+home_symbol = "~"
+use_os_path_sep = true
+format = "[](fg:blue)[  $path$read_only ]($style)[](fg:blue) "
+
+[directory.substitutions]
+"~/projects/bugbounty" = "bb"
+"~/projects/reports" = "reports"
+"~/projects/labs" = "labs"
+"~/projects/dev" = "dev"
+"~/projects/notes" = "notes"
+"~/tools" = "tools"
+"~/wordlists" = "wl"
+"Downloads" = " Downloads"
+
+# =========================
+# Git
+# =========================
 
 [git_branch]
-style = "bold purple"
-format = "[$symbol$branch]($style) "
+symbol = ""
+style = "bold fg:text bg:surface2"
+truncation_length = 24
+truncation_symbol = "…"
+format = "[](fg:surface2)[ $symbol $branch ]($style)[](fg:surface2) "
 
 [git_status]
-style = "yellow"
-format = "([$all_status$ahead_behind]($style) )"
+style = "bold fg:base bg:yellow"
+format = "([](fg:yellow)[ $all_status$ahead_behind ]($style)[](fg:yellow) )"
+conflicted = "=${count}"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕${ahead_count}/${behind_count}"
+untracked = "?${count}"
+stashed = "≡${count}"
+modified = "!${count}"
+staged = "+${count}"
+renamed = "»${count}"
+deleted = "x${count}"
+ignore_submodules = true
 
-[character]
-success_symbol = "[>](bold green)"
-error_symbol = "[>](bold red)"
+[git_state]
+style = "bold fg:base bg:peach"
+format = "[](fg:peach)[ $state( $progress_current/$progress_total) ]($style)[](fg:peach) "
+
+[git_metrics]
+disabled = true
+
+# =========================
+# Langages
+# =========================
+
+[python]
+symbol = ""
+style = "bold fg:base bg:green"
+format = "[](fg:green)[ $symbol $version( $virtualenv) ]($style)[](fg:green) "
+detect_extensions = ["py"]
+detect_files = ["requirements.txt", "pyproject.toml", "Pipfile", "tox.ini", "setup.py", "setup.cfg"]
+detect_folders = [".venv", "venv"]
+pyenv_version_name = false
+
+[nodejs]
+symbol = ""
+style = "bold fg:base bg:green"
+format = "[](fg:green)[ $symbol $version ]($style)[](fg:green) "
+detect_extensions = ["js", "mjs", "cjs", "ts", "mts", "cts"]
+detect_files = ["package.json", ".node-version", ".nvmrc"]
+detect_folders = []
+
+[golang]
+symbol = ""
+style = "bold fg:base bg:cyan"
+format = "[](fg:cyan)[ $symbol $version ]($style)[](fg:cyan) "
+detect_extensions = ["go"]
+detect_files = ["go.mod", "go.sum"]
+
+[rust]
+symbol = ""
+style = "bold fg:base bg:peach"
+format = "[](fg:peach)[ $symbol $version ]($style)[](fg:peach) "
+detect_extensions = ["rs"]
+detect_files = ["Cargo.toml"]
+
+[package]
+symbol = "󰏗"
+style = "bold fg:base bg:mauve"
+format = "[](fg:mauve)[ $symbol $version ]($style)[](fg:mauve) "
+disabled = false
+
+# =========================
+# Contexte Kali / security
+# =========================
+
+[custom.tor_local]
+description = "Show local Tor SOCKS listener without network calls"
+command = "printf 'tor'"
+when = "ss -H -ltn sport = :9050 2>/dev/null | grep -q 9050"
+style = "bold fg:base bg:tor"
+format = "[](fg:tor)[  $output ]($style)[](fg:tor) "
+
+# =========================
+# Feedback
+# =========================
 
 [cmd_duration]
-min_time = 2000
-format = "[$duration]($style) "
+min_time = 1200
+style = "bold fg:base bg:peach"
+format = "[](fg:peach)[ 󱦟 $duration ]($style)[](fg:peach) "
+
+[status]
+disabled = false
+style = "bold fg:base bg:red"
+format = "[](fg:red)[ exit:$status ]($style)[](fg:red) "
+map_symbol = true
+
+[time]
+disabled = false
+time_format = "%H:%M"
+style = "bold fg:muted"
+format = "[ $time]($style)"
+
+[character]
+success_symbol = "[❯](bold fg:green)"
+error_symbol = "[❯](bold fg:red)"
+vimcmd_symbol = "[❮](bold fg:yellow)"
+vimcmd_replace_one_symbol = "[❮](bold fg:mauve)"
+vimcmd_replace_symbol = "[❮](bold fg:mauve)"
+vimcmd_visual_symbol = "[❮](bold fg:cyan)"
+
+# =========================
+# Modules coupes pour garder un prompt rapide
+# =========================
+
+[aws]
+disabled = true
+
+[azure]
+disabled = true
+
+[buf]
+disabled = true
+
+[bun]
+disabled = true
+
+[c]
+disabled = true
+
+[cmake]
+disabled = true
+
+[conda]
+disabled = true
+
+[crystal]
+disabled = true
+
+[dart]
+disabled = true
+
+[deno]
+disabled = true
+
+[docker_context]
+disabled = true
+
+[dotnet]
+disabled = true
+
+[elixir]
+disabled = true
+
+[elm]
+disabled = true
+
+[gcloud]
+disabled = true
+
+[helm]
+disabled = true
+
+[java]
+disabled = true
+
+[julia]
+disabled = true
+
+[kotlin]
+disabled = true
+
+[kubernetes]
+disabled = true
+
+[lua]
+disabled = true
+
+[nim]
+disabled = true
+
+[nix_shell]
+disabled = true
+
+[ocaml]
+disabled = true
+
+[perl]
+disabled = true
+
+[php]
+disabled = true
+
+[pulumi]
+disabled = true
+
+[ruby]
+disabled = true
+
+[scala]
+disabled = true
+
+[swift]
+disabled = true
+
+[terraform]
+disabled = true
+
+[vagrant]
+disabled = true
+
+[zig]
+disabled = true
