@@ -14,29 +14,47 @@ shell_zsh_install() {
     copy_file "$module" "$forge_zsh_dir/modules/$(basename "$module")"
   done
 
-  cat >"$loader.tmp" <<'EOF'
+  if is_dry_run; then
+    dry_run "write zsh loader: $loader"
+  else
+    cat >"$loader.tmp" <<'EOF'
 # kali-wsl-forge zsh loader
 for module in "$HOME"/.config/kali-wsl-forge/zsh/modules/*.zsh; do
   [ -r "$module" ] && source "$module"
 done
 unset module
 EOF
-  copy_file "$loader.tmp" "$loader"
-  rm -f "$loader.tmp"
-
-  if [[ ! -f "$zshrc" ]]; then
-    printf '# ~/.zshrc\n' >"$zshrc"
+    copy_file "$loader.tmp" "$loader"
+    rm -f "$loader.tmp"
+    manifest_record "generated-file" "kali-wsl-forge:zsh-loader" "$loader"
   fi
 
-  if ! grep -q '# >>> kali-wsl-forge >>>' "$zshrc"; then
-    local backup
-    backup="$(backup_path "$zshrc")"
-    {
-      printf '\n# >>> kali-wsl-forge >>>\n'
-      printf '[ -r "$HOME/.config/kali-wsl-forge/zsh/init.zsh" ] && source "$HOME/.config/kali-wsl-forge/zsh/init.zsh"\n'
-      printf '# <<< kali-wsl-forge <<<\n'
-    } >>"$zshrc"
-    log "Backup created: $backup"
+  if [[ ! -f "$zshrc" ]] || ! grep -q '# >>> kali-wsl-forge >>>' "$zshrc"; then
+    local backup=""
+    if [[ -f "$zshrc" ]]; then
+      backup="$(backup_path "$zshrc")"
+    else
+      if is_dry_run; then
+        dry_run "create file: $zshrc"
+      else
+        printf '# ~/.zshrc\n' >"$zshrc"
+      fi
+    fi
+    if is_dry_run; then
+      [[ -n "$backup" ]] && dry_run "back up existing path: $zshrc -> $backup"
+      dry_run "append forge-managed shell loader to: $zshrc"
+    else
+      {
+        printf '\n# >>> kali-wsl-forge >>>\n'
+        printf '[ -r "$HOME/.config/kali-wsl-forge/zsh/init.zsh" ] && source "$HOME/.config/kali-wsl-forge/zsh/init.zsh"\n'
+        printf '# <<< kali-wsl-forge <<<\n'
+      } >>"$zshrc"
+      [[ -n "$backup" ]] && log "Backup created: $backup"
+    fi
+  fi
+
+  if [[ -f "$zshrc" ]] && grep -q '# >>> kali-wsl-forge >>>' "$zshrc"; then
+    manifest_record "managed-block" "kali-wsl-forge:zsh-loader" "$zshrc"
   fi
 
   if command -v zsh >/dev/null 2>&1 && [[ "${SHELL:-}" != "$(command -v zsh)" ]]; then

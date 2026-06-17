@@ -1,0 +1,6 @@
+pnpm=9.15.4
+projectdiscovery.subfinder=github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+projectdiscovery.httpx=github.com/projectdiscovery/httpx/cmd/httpx@latest
+projectdiscovery.naabu=github.com/projectdiscovery/naabu/v2/cmd/naabu@latest
+projectdiscovery.nuclei=github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+projectdiscovery.dnsx=github.com/projectdiscovery/dnsx/cmd/dnsx@latest

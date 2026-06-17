@@ -1,23 +1,60 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tools=(
-  bash
-  curl
-  git
-  jq
-  proxychains4
-  tor
-  zsh
-  starship
-  node
-  pnpm
-  codex
-  nmap
-  nuclei
-  subfinder
-  httpx
-)
+usage() {
+  cat <<'EOF'
+Usage: tools-check [minimal|shell|privacy|dev|security|full]
+EOF
+}
+
+preset="${1:-full}"
+
+case "$preset" in
+  minimal)
+    tools=(bash curl git jq zsh)
+    ;;
+  shell)
+    tools=(zsh starship)
+    ;;
+  privacy)
+    tools=(proxychains4 tor)
+    ;;
+  dev)
+    tools=(node pnpm codex)
+    ;;
+  security)
+    tools=(nmap nuclei subfinder httpx naabu dnsx)
+    ;;
+  full)
+    tools=(
+      bash
+      curl
+      git
+      jq
+      proxychains4
+      tor
+      zsh
+      starship
+      node
+      pnpm
+      codex
+      nmap
+      nuclei
+      subfinder
+      httpx
+      naabu
+      dnsx
+    )
+    ;;
+  help | -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
 
 missing=0
 for tool in "${tools[@]}"; do

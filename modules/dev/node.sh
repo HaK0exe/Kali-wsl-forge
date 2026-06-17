@@ -14,8 +14,16 @@ dev_node_install() {
   # shellcheck source=/dev/null
   source "$nvm_dir/nvm.sh"
   if ! command -v node >/dev/null 2>&1; then
-    nvm install --lts
+    if is_dry_run; then
+      dry_run "install Node.js LTS with nvm"
+    else
+      nvm install --lts
+    fi
   fi
-  nvm alias default 'lts/*'
+  if is_dry_run; then
+    dry_run "set nvm default alias: lts/*"
+  else
+    nvm alias default 'lts/*'
+  fi
   success "Node.js via nvm is ready"
 }

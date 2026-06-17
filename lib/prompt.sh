@@ -6,6 +6,15 @@ confirm() {
   local default="${2:-no}"
   local prompt answer
 
+  if [[ "${FORGE_ASSUME_YES:-0}" == "1" ]]; then
+    return 0
+  fi
+
+  if [[ "${FORGE_NO_INPUT:-0}" == "1" ]]; then
+    [[ "$default" == "yes" ]]
+    return $?
+  fi
+
   if [[ "$default" == "yes" ]]; then
     prompt='[Y/n]'
   else

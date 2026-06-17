@@ -2,7 +2,21 @@
 set -euo pipefail
 
 log() {
+  [[ "${FORGE_QUIET:-0}" == "1" ]] && return 0
   printf '[forge] %s\n' "$*"
+}
+
+is_dry_run() {
+  [[ "${FORGE_DRY_RUN:-0}" == "1" ]]
+}
+
+dry_run() {
+  log "dry-run: $*"
+}
+
+verbose() {
+  [[ "${FORGE_VERBOSE:-0}" == "1" ]] || return 0
+  log "verbose: $*"
 }
 
 warn() {
@@ -14,6 +28,7 @@ error() {
 }
 
 success() {
+  [[ "${FORGE_QUIET:-0}" == "1" ]] && return 0
   printf '[forge] ok: %s\n' "$*"
 }
 

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FORGE_VERSION="0.1.0-dev"
 
 # shellcheck source=lib/log.sh
 source "$ROOT_DIR/lib/log.sh"
@@ -9,23 +10,45 @@ source "$ROOT_DIR/lib/log.sh"
 source "$ROOT_DIR/lib/os.sh"
 # shellcheck source=lib/backup.sh
 source "$ROOT_DIR/lib/backup.sh"
+# shellcheck source=lib/manifest.sh
+source "$ROOT_DIR/lib/manifest.sh"
 # shellcheck source=lib/fs.sh
 source "$ROOT_DIR/lib/fs.sh"
 # shellcheck source=lib/apt.sh
 source "$ROOT_DIR/lib/apt.sh"
+# shellcheck source=lib/tools-lock.sh
+source "$ROOT_DIR/lib/tools-lock.sh"
 # shellcheck source=lib/prompt.sh
 source "$ROOT_DIR/lib/prompt.sh"
 
 usage() {
   cat <<'EOF'
-kali-wsl-forge
+██╗  ██╗ █████╗ ██╗     ██╗    ██╗    ██╗███████╗██╗
+██║ ██╔╝██╔══██╗██║     ██║    ██║    ██║██╔════╝██║
+█████╔╝ ███████║██║     ██║    ██║ █╗ ██║███████╗██║
+██╔═██╗ ██╔══██║██║     ██║    ██║███╗██║╚════██║██║
+██║  ██╗██║  ██║███████╗██║    ╚███╔███╔╝███████║███████╗
+╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝     ╚══╝╚══╝ ╚══════╝╚══════╝
+FORGE
 
 Usage:
-  ./forge check
-  ./forge doctor
-  ./forge install minimal|shell|privacy|dev|security|full
-  ./forge uninstall
-  ./forge help
+  ./forge [global flags] check
+  ./forge plan [minimal|shell|privacy|dev|security|full]
+  ./forge manifest [show|verify]
+  ./forge presets
+  ./forge status [minimal|shell|privacy|dev|security|full] [--json]
+  ./forge [global flags] doctor [minimal|shell|privacy|dev|security|full]
+  ./forge [global flags] install minimal|shell|privacy|dev|security|full
+  ./forge [global flags] uninstall
+  ./forge version
+  ./forge help [command]
+
+Global flags:
+  -n, --dry-run  Preview supported install and uninstall actions without mutating state.
+  -y, --yes      Answer yes to supported confirmations.
+  --no-input     Do not prompt; use conservative defaults.
+  -q, --quiet    Suppress normal logs.
+  -v, --verbose  Print extra logs where available.
 
 Presets:
   minimal   check + folders + base packages + zsh + starship + bin scripts
@@ -35,6 +58,163 @@ Presets:
   security  Kali base tools + ProjectDiscovery tools
   full      minimal + privacy + dev + security
 EOF
+}
+
+usage_check() {
+  cat <<'EOF'
+Usage:
+  ./forge check
+
+Checks whether the current environment looks like supported Kali on WSL and
+has the minimal command dependencies required by Forge.
+EOF
+}
+
+usage_plan() {
+  cat <<'EOF'
+Usage:
+  ./forge plan [minimal|shell|privacy|dev|security|full]
+
+Prints a concise side-effect-free summary of packages, directories, managed
+files, external commands, prerequisites, and notes for a preset.
+EOF
+}
+
+usage_manifest() {
+  cat <<'EOF'
+Usage:
+  ./forge manifest [show|verify]
+
+Prints or verifies the tracked managed files and shell blocks recorded in:
+  ~/.local/state/kali-wsl-forge/manifest.tsv
+
+Subcommands:
+  show    Print manifest entries (default)
+  verify  Verify destination presence and SHA-256 hashes
+EOF
+}
+
+usage_status() {
+  cat <<'EOF'
+Usage:
+  ./forge status [minimal|shell|privacy|dev|security|full] [--json]
+
+Prints a passive status report for a preset. The command does not use sudo,
+network access, scans, or package/service mutations. The default preset is full.
+EOF
+}
+
+usage_doctor() {
+  cat <<'EOF'
+Usage:
+  ./forge doctor [minimal|shell|privacy|dev|security|full]
+
+Runs environment checks and verifies tools expected for the selected preset.
+The default preset is minimal.
+EOF
+}
+
+usage_install() {
+  cat <<'EOF'
+Usage:
+  ./forge [global flags] install minimal|shell|privacy|dev|security|full
+
+Installs the selected preset. Use --dry-run before install to preview actions
+without mutating files, packages, services, Go tools, or Corepack state.
+EOF
+}
+
+usage_uninstall() {
+  cat <<'EOF'
+Usage:
+  ./forge [global flags] uninstall
+
+Conservatively removes only supported Forge-managed shell integration when the
+user confirms. It does not remove packages, user directories, backups, or data.
+EOF
+}
+
+usage_help() {
+  cat <<'EOF'
+Usage:
+  ./forge help [check|plan|manifest|presets|status|doctor|install|uninstall|version]
+EOF
+}
+
+print_presets() {
+  cat <<'EOF'
+minimal   check + folders + base packages + zsh + starship + bin scripts
+shell     zsh + starship
+privacy   Tor + ProxyChains + privacy helper scripts
+dev       nvm/Node + pnpm + Codex config
+security  Kali base tools + ProjectDiscovery tools
+full      minimal + privacy + dev + security
+EOF
+}
+
+usage_for() {
+  case "${1:-}" in
+    check) usage_check ;;
+    plan) usage_plan ;;
+    manifest) usage_manifest ;;
+    presets) print_presets ;;
+    status) usage_status ;;
+    doctor) usage_doctor ;;
+    install) usage_install ;;
+    uninstall) usage_uninstall ;;
+    version) printf 'kali-wsl-forge %s\n' "$FORGE_VERSION" ;;
+    help | "") usage ;;
+    *) die "Unknown help topic: $1" ;;
+  esac
+}
+
+validate_preset() {
+  local preset="$1"
+  case "$preset" in
+    minimal | shell | privacy | dev | security | full) return 0 ;;
+    *) die "Unknown preset: $preset" ;;
+  esac
+}
+
+require_no_args() {
+  local command="$1"
+  shift
+  (($# == 0)) || die "Unexpected arguments for $command: $*"
+}
+
+parse_global_flags() {
+  while (($# > 0)); do
+    case "$1" in
+      --dry-run | -n)
+        export FORGE_DRY_RUN=1
+        shift
+        ;;
+      --yes | -y)
+        export FORGE_ASSUME_YES=1
+        shift
+        ;;
+      --no-input)
+        export FORGE_NO_INPUT=1
+        shift
+        ;;
+      --quiet | -q)
+        export FORGE_QUIET=1
+        shift
+        ;;
+      --verbose | -v)
+        export FORGE_VERBOSE=1
+        shift
+        ;;
+      --)
+        shift
+        break
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+  FORGE_ARGS=("$@")
 }
 
 load_module() {
@@ -56,8 +236,31 @@ run_check() {
 }
 
 run_doctor() {
+  local preset="${1:-minimal}"
+  validate_preset "$preset"
   run_check
-  "$ROOT_DIR/bin/tools-check"
+  "$ROOT_DIR/bin/tools-check" "$preset"
+}
+
+run_plan() {
+  local preset="${1:-minimal}"
+  validate_preset "$preset"
+  load_module core/plan.sh
+  core_plan "$preset"
+}
+
+run_manifest() {
+  local subcommand="${1:-show}"
+  case "$subcommand" in
+    show) manifest_print ;;
+    verify) manifest_verify ;;
+    *) die "Usage: ./forge manifest [show|verify]" ;;
+  esac
+}
+
+run_status() {
+  load_module core/status.sh
+  core_status "$@"
 }
 
 install_minimal() {
@@ -113,6 +316,10 @@ install_full() {
 
 run_install() {
   local preset="${1:-minimal}"
+  validate_preset "$preset"
+  if is_dry_run; then
+    log "Dry-run enabled; no filesystem, package, service, Go, or Corepack changes will be made."
+  fi
   case "$preset" in
     minimal) install_minimal ;;
     shell) install_shell ;;
@@ -123,11 +330,22 @@ run_install() {
     *) die "Unknown install preset: $preset" ;;
   esac
   success "Preset installed: $preset"
+  log "Next: ./forge status $preset"
+  log "Verify managed files: ./forge manifest verify"
 }
 
 run_uninstall() {
   warn "Uninstall is intentionally conservative."
   warn "It does not remove APT packages, user directories, backups, or shell history."
+  if is_dry_run; then
+    if [[ -f "$HOME/.zshrc" ]] && grep -q '# >>> kali-wsl-forge >>>' "$HOME/.zshrc"; then
+      dry_run "remove forge-managed shell loader from ~/.zshrc"
+      dry_run "back up existing path: $HOME/.zshrc -> $(backup_path "$HOME/.zshrc")"
+    else
+      log "No forge-managed shell loader found in ~/.zshrc"
+    fi
+    return 0
+  fi
   if confirm "Remove forge-managed shell loader from ~/.zshrc when present?" "no"; then
     if [[ -f "$HOME/.zshrc" ]]; then
       local backup tmp
@@ -135,22 +353,66 @@ run_uninstall() {
       tmp="$(mktemp)"
       sed '/# >>> kali-wsl-forge >>>/,/# <<< kali-wsl-forge <<</d' "$HOME/.zshrc" >"$tmp"
       mv "$tmp" "$HOME/.zshrc"
-      log "Backup created: $backup"
+      [[ -n "$backup" ]] && log "Backup created: $backup"
       success "Removed forge block from ~/.zshrc"
     fi
   fi
 }
 
 main() {
+  parse_global_flags "$@"
+  set -- "${FORGE_ARGS[@]}"
+
   local command="${1:-help}"
   shift || true
 
   case "$command" in
-    check) run_check ;;
-    doctor) run_doctor ;;
-    install) run_install "${1:-minimal}" ;;
-    uninstall) run_uninstall ;;
-    help | -h | --help) usage ;;
+    check)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_check; return 0; fi
+      require_no_args check "$@"
+      run_check
+      ;;
+    plan)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_plan; return 0; fi
+      (($# <= 1)) || die "Usage: ./forge plan [minimal|shell|privacy|dev|security|full]"
+      run_plan "${1:-minimal}"
+      ;;
+    manifest)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_manifest; return 0; fi
+      (($# <= 1)) || die "Usage: ./forge manifest [show|verify]"
+      run_manifest "${1:-show}"
+      ;;
+    presets)
+      require_no_args presets "$@"
+      print_presets
+      ;;
+    status)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_status; return 0; fi
+      run_status "$@"
+      ;;
+    doctor)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_doctor; return 0; fi
+      (($# <= 1)) || die "Usage: ./forge doctor [minimal|shell|privacy|dev|security|full]"
+      run_doctor "${1:-minimal}"
+      ;;
+    install)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_install; return 0; fi
+      (($# == 1)) || die "Usage: ./forge [--dry-run|-n] install minimal|shell|privacy|dev|security|full"
+      run_install "$1"
+      ;;
+    uninstall)
+      if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then usage_uninstall; return 0; fi
+      require_no_args uninstall "$@"
+      run_uninstall
+      ;;
+    version | --version)
+      require_no_args version "$@"
+      printf 'kali-wsl-forge %s\n' "$FORGE_VERSION"
+      ;;
+    help | -h | --help)
+      (($# <= 1)) || die "Usage: ./forge help [command]"
+      usage_for "${1:-}"
+      ;;
     *) usage && die "Unknown command: $command" ;;
   esac
 }

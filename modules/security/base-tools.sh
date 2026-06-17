@@ -7,6 +7,7 @@ security_base_tools_install() {
     file \
     gobuster \
     iproute2 \
+    libpcap-dev \
     netcat-traditional \
     nmap \
     ripgrep \
